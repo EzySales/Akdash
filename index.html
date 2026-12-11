@@ -39,6 +39,7 @@ h1{font-family:'Space Grotesk',sans-serif;font-size:24px;margin:2px 0 0}
 .acts{display:flex;gap:6px;flex:none}
 .acts a{width:38px;height:38px;border-radius:50%;display:grid;place-items:center;text-decoration:none;font-size:17px;border:1px solid var(--border);background:var(--surface2)}
 .acts a.wa{background:var(--wa);border-color:var(--wa)}
+.acts a.wa svg{width:24px;height:24px}
 .more{border-top:1px solid var(--border);padding:12px;background:#FBFBFD}
 .more label{display:block;font-size:12px;font-weight:700;color:var(--muted);margin:0 0 5px}
 .sgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:10px}
@@ -84,8 +85,13 @@ const toast = t => { const d = Object.assign(document.createElement('div'), { cl
 
 function waLink(L) {
   const msg = `Hi ${first(L.name)}, terima kasih kerana isi borang tentang rumah anda${L.area ? ' di ' + L.area : ''}. Boleh saya tahu lebih lanjut? Bila masa sesuai untuk saya call?`;
-  return 'https://wa.me/' + intl(L.phone) + '?text=' + encodeURIComponent(msg);
+  const web = 'https://wa.me/' + intl(L.phone) + '?text=' + encodeURIComponent(msg);
+  // Android: open WhatsApp Business directly (falls back to wa.me if not installed).
+  if (/Android/i.test(navigator.userAgent))
+    return `intent://send?phone=${intl(L.phone)}&text=${encodeURIComponent(msg)}#Intent;scheme=whatsapp;package=com.whatsapp.w4b;S.browser_fallback_url=${encodeURIComponent(web)};end`;
+  return web;
 }
+const WA_BIZ = '<svg viewBox="0 0 32 32" aria-hidden="true"><path fill="#fff" d="M16 3C8.8 3 3 8.6 3 15.6c0 2.5.7 4.8 2 6.8L3.6 28.6l6.5-1.7c1.8 1 3.8 1.5 5.9 1.5 7.2 0 13-5.6 13-12.6S23.2 3 16 3z"/><text x="16" y="21.3" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-weight="700" font-size="14" fill="#25D366">B</text></svg>';
 
 function showError(why) {
   app.innerHTML = `<div class="pin"><div class="eyebrow">Dispatch</div><h1>Ad Leads</h1>
@@ -126,7 +132,7 @@ function card(L) {
         <div class="meta">${esc([L.area, TYPES[L.type] || L.type].filter(Boolean).join(' · '))}</div>
         <div><span class="pill" style="background:${color(s)}">${esc(s)}</span>${due}<span class="due" style="color:var(--muted);font-weight:500">${esc(ago(L.created))}${L.platform ? ' · ' + esc(L.platform.toUpperCase()) : ''}</span></div>
       </div>
-      <div class="acts"><a href="tel:+${esc(intl(L.phone))}" aria-label="Call">📞</a><a class="wa" href="${esc(waLink(L))}" target="_blank" rel="noopener" aria-label="WhatsApp">💬</a></div>
+      <div class="acts"><a href="tel:+${esc(intl(L.phone))}" aria-label="Call">📞</a><a class="wa" href="${esc(waLink(L))}" target="_blank" rel="noopener" aria-label="WhatsApp Business">${WA_BIZ}</a></div>
     </div>
     ${o ? `<div class="more">
       <label>Status</label>
