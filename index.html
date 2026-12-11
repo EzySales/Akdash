@@ -51,7 +51,6 @@ h1{font-family:'Space Grotesk',sans-serif;font-size:24px;margin:2px 0 0}
 .small{font-size:11.5px;color:var(--muted);margin-top:6px}
 .empty,.msg{text-align:center;color:var(--muted);padding:30px 12px;font-size:14px;line-height:1.5}
 .pin{max-width:320px;margin:12vh auto 0;text-align:center}
-.pin input{width:100%;font-size:22px;letter-spacing:.3em;text-align:center;padding:12px;border:1px solid var(--border);border-radius:12px;margin:14px 0 10px}
 .toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--text);color:#fff;padding:9px 16px;border-radius:999px;font-size:13px;font-weight:600;z-index:9}
 @media (max-width:420px){.stat b{font-size:19px}.sgrid button{font-size:11.5px}}
 </style>
@@ -72,7 +71,6 @@ const color = s => (STATUSES.find(x => x[0] === s) || STATUSES[0])[1];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const $ = id => document.getElementById(id);
 const app = $('app');
-let pin = localStorage.getItem('ads_pin') || '';
 let leads = [], open = null, filter = 'todo', chip = 'All', q = '';
 
 const today = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
@@ -89,35 +87,29 @@ function waLink(L) {
   return 'https://wa.me/' + intl(L.phone) + '?text=' + encodeURIComponent(msg);
 }
 
-function showPin(err) {
+function showError(why) {
   app.innerHTML = `<div class="pin"><div class="eyebrow">Dispatch</div><h1>Ad Leads</h1>
-    <div class="sub">Enter your PIN to open</div>
-    <input id="pinIn" type="password" inputmode="numeric" autocomplete="off" placeholder="••••">
-    <button class="save" id="pinGo">Open</button>${err ? `<div class="small" style="color:#F0454B;line-height:1.5;margin-top:12px">${esc(err)}</div>` : ''}</div>`;
-  $('pinIn').focus();
-  const go = () => { $('pinGo').textContent = 'Checking…'; pin = $('pinIn').value.trim(); if (pin) { localStorage.setItem('ads_pin', pin); load(true); } };
-  $('pinGo').onclick = go; $('pinIn').onkeydown = e => { if (e.key === 'Enter') go(); };
+    <div class="small" style="color:#F0454B;line-height:1.5;margin:14px 0">${esc(why)}</div>
+    <button class="save" id="retry">Try again</button></div>`;
+  $('retry').onclick = () => { app.innerHTML = '<div class="msg">Loading…</div>'; load(true); };
 }
 
 async function load(first) {
   if (!ADS_SCRIPT_URL) { app.innerHTML = `<div class="msg"><b>Almost ready.</b><br>The Google Sheet connection is not set up yet.</div>`; return; }
-  if (!pin) return showPin();
   let d;
   try {
-    const r = await fetch(ADS_SCRIPT_URL + '?pin=' + encodeURIComponent(pin));
+    const r = await fetch(ADS_SCRIPT_URL + '?api=1');
     const txt = await r.text();
     try { d = JSON.parse(txt); } catch (_) { d = { error: 'old' }; }
   } catch (e) { d = { error: 'net' }; }
   if (d.error) {
-    if (!first && !['pin', 'nopin'].includes(d.error)) return; // background refresh: keep showing the list
+    if (!first) return; // background refresh: keep showing the list
     const why = {
-      pin: 'Wrong PIN. Use the exact PIN saved in Apps Script › Project Settings › Script Properties (name: PIN).',
-      nopin: 'No PIN is set yet. In Apps Script › Project Settings › Script Properties, add Property: PIN and your Value, then Save.',
+      pin: 'The Google script is still asking for a PIN. Paste the new code, then Deploy › Manage deployments › ✏️ › Version: New version › Deploy.',
       old: 'The Google script is still running the old code. Paste the new code, then Deploy › Manage deployments › ✏️ › Version: New version › Deploy.',
       net: 'Could not reach the Google script. Check your internet, or that the deployment has Who has access: Anyone.'
     }[d.error] || ('Google Sheet error: ' + d.error);
-    localStorage.removeItem('ads_pin'); pin = '';
-    return showPin(why);
+    return showError(why);
   }
   leads = (d.leads || []).sort((a, b) => (Date.parse(b.created) || 0) - (Date.parse(a.created) || 0));
   localStorage.setItem('ads_cache', JSON.stringify(leads));
@@ -205,7 +197,7 @@ async function save(key, st, next, notes) {
   const before = { ...L };
   Object.assign(L, { status: st, next, notes }); open = null; render(); toast('Saving…');
   try {
-    const r = await fetch(ADS_SCRIPT_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ pin, key, status: st, next, notes }) });
+    const r = await fetch(ADS_SCRIPT_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ key, status: st, next, notes }) });
     const d = await r.json();
     if (!d.ok) throw new Error(d.error || 'failed');
     L.updated = d.updated; localStorage.setItem('ads_cache', JSON.stringify(leads)); toast('Saved ✓');

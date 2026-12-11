@@ -2,7 +2,6 @@
  * Ad Leads API for the akdash6 "Ad Leads" page.
  *
  * Put this script in the "Owner Leads" Google Sheet (Extensions > Apps Script),
- * set a PIN (Project Settings > Script Properties > PIN), then
  * Deploy > New deployment > Web app (Execute as: Me, Who has access: Anyone).
  * Paste the /exec URL into ads.html (ADS_SCRIPT_URL).
  *
@@ -12,15 +11,6 @@
  */
 const SHEET_NAME = 'Sheet2';
 const EXTRA = ['Follow Status', 'Notes', 'Next Follow-up', 'Last Update'];
-
-function pinSet_() {
-  return !!String(PropertiesService.getScriptProperties().getProperty('PIN') || '').trim();
-}
-
-function pinOk_(pin) {
-  const p = String(PropertiesService.getScriptProperties().getProperty('PIN') || '').trim();
-  return !!p && String(pin || '').trim() === p;
-}
 
 function json_(o) {
   return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON);
@@ -57,8 +47,8 @@ function keyOf_(r, ix) {
 const PAGE_URL = 'https://akdash6.netlify.app/';
 
 function doGet(e) {
-  // Opened directly in a browser (no PIN in the link): send to the new Ad Leads page.
-  if (e.parameter.pin === undefined) {
+  // Opened directly in a browser (not from the page): send to the new Ad Leads page.
+  if (e.parameter.api === undefined) {
     return HtmlService.createHtmlOutput(
       '<meta name="viewport" content="width=device-width,initial-scale=1">' +
       '<div style="font-family:system-ui,sans-serif;text-align:center;margin-top:30vh">' +
@@ -68,8 +58,6 @@ function doGet(e) {
       '<script>try{window.top.location.href="' + PAGE_URL + '"}catch(_){}</script>'
     ).setTitle('Ad Leads').setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
   }
-  if (!pinSet_()) return json_({ error: 'nopin' });
-  if (!pinOk_(e.parameter.pin)) return json_({ error: 'pin' });
   const { sh, head, ix } = sheet_();
   const n = sh.getLastRow();
   if (n < 2) return json_({ leads: [] });
@@ -102,7 +90,6 @@ function doGet(e) {
 
 function doPost(e) {
   const b = JSON.parse(e.postData.contents || '{}');
-  if (!pinOk_(b.pin)) return json_({ error: 'pin' });
   const lock = LockService.getScriptLock();
   lock.waitLock(10000);
   try {
