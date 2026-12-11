@@ -13,9 +13,13 @@
 const SHEET_NAME = 'Sheet2';
 const EXTRA = ['Follow Status', 'Notes', 'Next Follow-up', 'Last Update'];
 
+function pinSet_() {
+  return !!String(PropertiesService.getScriptProperties().getProperty('PIN') || '').trim();
+}
+
 function pinOk_(pin) {
-  const p = PropertiesService.getScriptProperties().getProperty('PIN');
-  return !!p && String(pin || '') === p;
+  const p = String(PropertiesService.getScriptProperties().getProperty('PIN') || '').trim();
+  return !!p && String(pin || '').trim() === p;
 }
 
 function json_(o) {
@@ -64,6 +68,7 @@ function doGet(e) {
       '<script>try{window.top.location.href="' + PAGE_URL + '"}catch(_){}</script>'
     ).setTitle('Ad Leads').setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
   }
+  if (!pinSet_()) return json_({ error: 'nopin' });
   if (!pinOk_(e.parameter.pin)) return json_({ error: 'pin' });
   const { sh, head, ix } = sheet_();
   const n = sh.getLastRow();

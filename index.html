@@ -93,25 +93,34 @@ function showPin(err) {
   app.innerHTML = `<div class="pin"><div class="eyebrow">Dispatch</div><h1>Ad Leads</h1>
     <div class="sub">Enter your PIN to open</div>
     <input id="pinIn" type="password" inputmode="numeric" autocomplete="off" placeholder="••••">
-    <button class="save" id="pinGo">Open</button>${err ? `<div class="small" style="color:#F0454B">${esc(err)}</div>` : ''}</div>`;
+    <button class="save" id="pinGo">Open</button>${err ? `<div class="small" style="color:#F0454B;line-height:1.5;margin-top:12px">${esc(err)}</div>` : ''}</div>`;
   $('pinIn').focus();
-  const go = () => { pin = $('pinIn').value.trim(); if (pin) { localStorage.setItem('ads_pin', pin); load(true); } };
+  const go = () => { $('pinGo').textContent = 'Checking…'; pin = $('pinIn').value.trim(); if (pin) { localStorage.setItem('ads_pin', pin); load(true); } };
   $('pinGo').onclick = go; $('pinIn').onkeydown = e => { if (e.key === 'Enter') go(); };
 }
 
 async function load(first) {
   if (!ADS_SCRIPT_URL) { app.innerHTML = `<div class="msg"><b>Almost ready.</b><br>The Google Sheet connection is not set up yet.</div>`; return; }
   if (!pin) return showPin();
+  let d;
   try {
     const r = await fetch(ADS_SCRIPT_URL + '?pin=' + encodeURIComponent(pin));
-    const d = await r.json();
-    if (d.error === 'pin') { localStorage.removeItem('ads_pin'); pin = ''; return showPin(first ? 'Wrong PIN' : ''); }
-    if (d.error) throw new Error(d.error);
-    leads = (d.leads || []).sort((a, b) => (Date.parse(b.created) || 0) - (Date.parse(a.created) || 0));
-    localStorage.setItem('ads_cache', JSON.stringify(leads));
-  } catch (e) {
-    if (first) { try { leads = JSON.parse(localStorage.getItem('ads_cache')) || []; } catch (_) { leads = []; } toast('Offline: showing last saved list'); }
+    const txt = await r.text();
+    try { d = JSON.parse(txt); } catch (_) { d = { error: 'old' }; }
+  } catch (e) { d = { error: 'net' }; }
+  if (d.error) {
+    if (!first && !['pin', 'nopin'].includes(d.error)) return; // background refresh: keep showing the list
+    const why = {
+      pin: 'Wrong PIN. Use the exact PIN saved in Apps Script › Project Settings › Script Properties (name: PIN).',
+      nopin: 'No PIN is set yet. In Apps Script › Project Settings › Script Properties, add Property: PIN and your Value, then Save.',
+      old: 'The Google script is still running the old code. Paste the new code, then Deploy › Manage deployments › ✏️ › Version: New version › Deploy.',
+      net: 'Could not reach the Google script. Check your internet, or that the deployment has Who has access: Anyone.'
+    }[d.error] || ('Google Sheet error: ' + d.error);
+    localStorage.removeItem('ads_pin'); pin = '';
+    return showPin(why);
   }
+  leads = (d.leads || []).sort((a, b) => (Date.parse(b.created) || 0) - (Date.parse(a.created) || 0));
+  localStorage.setItem('ads_cache', JSON.stringify(leads));
   if (open && document.activeElement && open === document.activeElement.closest?.('.card')?.dataset.key) return;
   render();
 }
