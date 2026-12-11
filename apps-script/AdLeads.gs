@@ -50,7 +50,20 @@ function keyOf_(r, ix) {
   return str_(r[ix.phone_number]) + '|' + str_(r[ix.full_name]);
 }
 
+const PAGE_URL = 'https://akdash6.netlify.app/ads.html';
+
 function doGet(e) {
+  // Opened directly in a browser (no PIN in the link): send to the new Ad Leads page.
+  if (e.parameter.pin === undefined) {
+    return HtmlService.createHtmlOutput(
+      '<meta name="viewport" content="width=device-width,initial-scale=1">' +
+      '<div style="font-family:system-ui,sans-serif;text-align:center;margin-top:30vh">' +
+      '<p style="color:#5A6272">Opening Ad Leads…</p>' +
+      '<a href="' + PAGE_URL + '" target="_top" style="display:inline-block;background:#FF7A45;color:#fff;' +
+      'padding:14px 26px;border-radius:12px;font-weight:700;text-decoration:none;font-size:17px">Open Ad Leads</a></div>' +
+      '<script>try{window.top.location.href="' + PAGE_URL + '"}catch(_){}</script>'
+    ).setTitle('Ad Leads').setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
+  }
   if (!pinOk_(e.parameter.pin)) return json_({ error: 'pin' });
   const { sh, head, ix } = sheet_();
   const n = sh.getLastRow();
