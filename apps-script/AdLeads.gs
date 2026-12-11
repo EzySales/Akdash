@@ -50,7 +50,7 @@ function keyOf_(r, ix) {
   return str_(r[ix.phone_number]) + '|' + str_(r[ix.full_name]);
 }
 
-const PAGE_URL = 'https://akdash6.netlify.app/ads.html';
+const PAGE_URL = 'https://akdash6.netlify.app/';
 
 function doGet(e) {
   // Opened directly in a browser (no PIN in the link): send to the new Ad Leads page.
